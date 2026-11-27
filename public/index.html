@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f3ee;--card:#fffdf9;--ink:#1d2a24;--mute:#6b756f;--acc:#2f5d50;--acc2:#e4ede8;--line:#e3ded4;--warn:#b4572f;--warn2:#f6e7df;--r:14px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.serif{font-family:Fraunces,Georgia,serif;font-weight:400;letter-spacing:-.01em}
+a{color:inherit}
+button{font:inherit;cursor:pointer;border:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+.logo{font-family:Fraunces,serif;font-size:20px;text-decoration:none}
+.btn{background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;text-decoration:none;display:inline-block;transition:transform .2s,background .2s}
+.btn:hover{background:var(--acc);transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--acc2)}
+.rv{opacity:0;transform:translateY(16px);transition:opacity .8s ease,transform .8s ease}
+.rv.in{opacity:1;transform:none}
+/* landing */
+.hero{padding:90px 0 70px;max-width:760px}
+.hero h1{font-size:clamp(40px,7vw,68px);line-height:1.05}
+.hero p{font-size:19px;color:var(--mute);margin:24px 0 32px;max-width:600px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:70px}
+.steps div{background:var(--card);padding:22px}
+.steps b{display:block;font-family:Fraunces,serif;font-weight:400;font-size:19px;margin-bottom:6px}
+.steps span,.pr p{color:var(--mute);font-size:14px}
+.pr{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;padding-bottom:90px}
+.pr h3{font-size:24px;margin-bottom:8px}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-size:13px}
+/* dashboard */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;transition:box-shadow .25s,transform .25s}
+.card.full{grid-column:1/-1}
+.card h2{font-size:21px;margin-bottom:4px}
+.sub{color:var(--mute);font-size:13px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:8px 0 18px}
+.stat{padding:4px 2px}.stat b{display:block;font:400 32px Fraunces,serif}.stat span{color:var(--mute);font-size:13px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.bar{width:100%;background:var(--acc2);border-radius:6px 6px 2px 2px;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.8,.2,1) both;transition:background .2s}
+.col:hover .bar{background:var(--acc)}
+.col .tip{position:absolute;top:-4px;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap}
+.col:hover .tip{opacity:1}
+.col small{color:var(--mute);font-size:11px;margin-top:6px}
+@keyframes grow{from{transform:scaleY(0)}}
+.drop{border:1.5px dashed #c9c3b6;border-radius:var(--r);padding:26px;text-align:center;color:var(--mute);cursor:pointer;transition:all .2s}
+.drop:hover,.drop.over{border-color:var(--acc);background:var(--acc2);color:var(--ink)}
+textarea{width:100%;margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:#fff;resize:vertical;min-height:70px}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.err{color:var(--warn);font-size:13px;margin-top:10px}
+.shim{height:3px;border-radius:3px;margin-top:12px;background:linear-gradient(90deg,var(--acc2),var(--acc),var(--acc2));background-size:200% 100%;animation:sh 1.1s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.prop{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;background:#fff;transition:opacity .35s,transform .35s,max-height .45s,margin .45s,padding .45s;max-height:420px;overflow:hidden;animation:in .5s both}
+.prop:hover{box-shadow:0 6px 24px rgba(29,42,36,.07)}
+.prop.leave{opacity:0;transform:translateX(24px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.tag{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--warn2);color:var(--warn);margin-bottom:8px}
+.tag.ok{background:var(--acc2);color:var(--acc)}
+.prop h3{font-size:18px;margin-bottom:4px}.prop p{color:var(--mute);font-size:14px}
+details{margin-top:8px;font-size:13px;color:var(--mute)}details p{margin-top:6px;color:var(--ink)}
+.ok-btn{background:var(--acc);color:#fff;padding:9px 18px;border-radius:999px;transition:transform .15s,filter .2s}
+.ok-btn:hover{filter:brightness(1.12)}.ok-btn:active{transform:scale(.96)}
+.no-btn{background:transparent;color:var(--mute);padding:9px 14px;border-radius:999px}.no-btn:hover{background:var(--line)}
+button[disabled]{opacity:.5;cursor:wait}
+.leak{margin-bottom:12px}.leak div{display:flex;justify-content:space-between;font-size:14px}
+.leak i{display:block;height:8px;border-radius:8px;background:var(--acc2);margin-top:5px;overflow:hidden}
+.leak i u{display:block;height:100%;background:var(--acc);border-radius:8px;transform-origin:left;animation:gw .8s ease both}
+.leak.hot i u{background:var(--warn)}
+@keyframes gw{from{transform:scaleX(0)}}
+.empty{color:var(--mute);font-size:14px;padding:14px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 6px;border-top:1px solid var(--line)}td:last-child{text-align:right}
+.log{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);max-height:230px;overflow:auto}
+.log div{padding:3px 0;border-top:1px solid var(--line);word-break:break-word}
+.conn{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c9c3b6;margin-right:7px}.dot.on{background:var(--acc)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:all .35s;max-width:90vw;font-size:14px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:800px){.grid,.pr,.steps,.stats{grid-template-columns:1fr}.hero{padding-top:50px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="logo" href="#/">Quiet Ledger</a><a class="btn" href="#/app" id="navbtn">Open the ledger</a></nav>
+
+<main id="landing">
+  <section class="hero">
+    <h1 class="rv">Quiet money admin. Nothing moves without you.</h1>
+    <p class="rv">Quiet Ledger reads your receipts, remembers your merchants, notices subscriptions that creep up, and drafts the next step. You approve every action, and every decision lands in a tamper-evident log.</p>
+    <a class="btn rv" href="#/app">Open the ledger</a>
+  </section>
+  <div class="steps rv">
+    <div><b>Ingest</b><span>Photo or pasted text. The original is filed in Box.</span></div>
+    <div><b>Understand</b><span>Merchant, date, total, items and category, read once.</span></div>
+    <div><b>Propose</b><span>Duplicate charges, price rises, year-end reports.</span></div>
+    <div><b>You decide</b><span>Approve or reject. Only then does anything run.</span></div>
+  </div>
+  <section class="pr">
+    <div class="rv"><h3>It proposes, you decide</h3><p>There is exactly one path to an action, and it starts with your approval. Rejecting costs nothing and is recorded too.</p></div>
+    <div class="rv"><h3>It remembers</h3><p>Merchants and your category choices are kept in long-term memory, so the same shop is never sorted twice.</p></div>
+    <div class="rv"><h3>It shows its work</h3><p>Every proposal, approval, rejection and outcome is written to a hash-chained log you can verify at any time.</p></div>
+  </section>
+</main>
+
+<main id="dash" hidden>
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><span id="s1l">Tracked this year</span></div>
+    <div class="stat"><b id="s2">0</b><span>Recurring, per year</span></div>
+    <div class="stat"><b id="s3">0</b><span>Waiting for your decision</span></div>
+  </div>
+  <div class="grid">
+    <div class="card full"><h2>Spending timeline</h2><div class="sub" id="tsub">Last 12 months</div><div class="bars" id="bars"></div></div>
+    <div class="card"><h2>Add a receipt</h2><div class="sub">A photo, or paste the text of an email receipt.</div>
+      <div class="drop" id="drop">Drop a photo here, or click to choose<input type="file" id="file" accept="image/*" hidden></div>
+      <div id="picked" class="sub" style="margin-top:8px"></div>
+      <textarea id="txt" placeholder="Or paste receipt text"></textarea>
+      <div class="row"><button class="btn" id="go">Read receipt</button><span id="msg"></span></div>
+      <div id="busy"></div>
+    </div>
+    <div class="card"><h2>Needs your approval</h2><div class="sub">Nothing below has happened yet.</div><div id="props"></div>
+      <div class="row"><button class="btn ghost" id="rep">Propose a year-end report</button></div>
+    </div>
+    <div class="card"><h2>Subscription leak map</h2><div class="sub" id="lsub">Recurring charges by yearly cost</div><div id="leak"></div></div>
+    <div class="card"><h2>Recent receipts</h2><div class="sub">Newest first</div><div id="recs"></div></div>
+    <div class="card full"><h2>Audit trail</h2><div class="sub">Every proposal, decision and outcome. <a href="#" id="ver">Verify chain</a> <span id="vres"></span></div><div class="log" id="log"></div></div>
+    <div class="card full"><h2>Connectors</h2><div class="sub">Reached through the Sprites gateway. No keys live on this machine.</div><div class="conn" id="conn"></div></div>
+  </div>
+</main>
+<footer class="wrap">Quiet Ledger. Built for Fly.io Hacksgiving 2026.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=(n,c)=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c,maximumFractionDigits:2}).format(n)}catch{return n.toFixed(2)+" "+c}};
+let S=null;
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),4200)}
+
+// routing and reveal
+function route(){const app=location.hash==="#/app";$("#landing").hidden=app;$("#dash").hidden=!app;$("#navbtn").style.display=app?"none":"";if(app)load();reveal()}
+function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.15});document.querySelectorAll(".rv:not(.in)").forEach((e,i)=>{e.style.transitionDelay=(i%4)*90+"ms";io.observe(e)})}
+addEventListener("hashchange",route);
+
+async function load(){const r=await fetch("/api/state");S=await r.json();render()}
+
+function render(){
+  const rec=S.receipts;
+  const counts={};rec.forEach(r=>counts[r.currency]=(counts[r.currency]||0)+1);
+  const cur=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0]||"USD";
+  const mine=rec.filter(r=>r.currency===cur);
+  const yr=String(new Date().getFullYear());
+  $("#s1").textContent=money(mine.filter(r=>r.date.startsWith(yr)).reduce((a,r)=>a+r.amount,0),cur);
+  $("#s1l").textContent="Tracked this year"+(Object.keys(counts).length>1?" ("+cur+" only)":"");
+  const subs=S.subscriptions.filter(s=>s.currency===cur);
+  $("#s2").textContent=money(subs.reduce((a,s)=>a+s.annual,0),cur);
+  const pend=S.proposals.filter(p=>p.status==="pending");
+  $("#s3").textContent=pend.length;
+
+  // timeline: last 12 months
+  const months=[];const now=new Date();
+  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push({k:d.toISOString().slice(0,7),l:d.toLocaleString(undefined,{month:"short"}),v:0})}
+  mine.forEach(r=>{const m=months.find(x=>x.k===r.date.slice(0,7));if(m)m.v+=r.amount});
+  const max=Math.max(...months.map(m=>m.v),1);
+  $("#bars").innerHTML=rec.length?months.map((m,i)=>`<div class="col"><span class="tip">${money(m.v,cur)}</span><div class="bar" style="height:${Math.max(m.v/max*100,m.v?4:1)}%;animation-delay:${i*40}ms"></div><small>${m.l}</small></div>`).join(""):'<div class="empty">No receipts yet. Add one and your timeline will fill in.</div>';
+
+  // proposals
+  $("#props").innerHTML=pend.length?pend.map(p=>`<div class="prop" data-id="${p.id}"><span class="tag">${esc(p.kind.replace("_"," "))}</span><h3>${esc(p.title)}</h3><p>${esc(p.reason)}</p>${p.payload.draft?`<details><summary>Draft message</summary><p>${esc(p.payload.draft)}</p></details>`:""}<div class="row"><button class="ok-btn" data-a="approve">Approve</button><button class="no-btn" data-a="reject">Reject</button></div></div>`).join(""):'<div class="empty">All clear. Proposals appear here when something needs a decision.</div>';
+
+  // leak map
+  const smax=Math.max(...subs.map(s=>s.annual),1);
+  $("#leak").innerHTML=subs.length?subs.sort((a,b)=>b.annual-a.annual).map(s=>{const up=s.amount>s.prev*1.05;return `<div class="leak ${up?"hot":""}"><div><span>${esc(s.merchant)}${up?" (price up)":""}</span><span>${money(s.annual,s.currency)} / yr</span></div><i><u style="width:${s.annual/smax*100}%"></u></i></div>`}).join(""):'<div class="empty">No recurring charges found. A merchant shows up here once it bills about monthly, at least twice.</div>';
+  const save=S.proposals.filter(p=>p.status==="pending"&&p.kind==="cancel_subscription"&&p.payload.currency===cur).reduce((a,p)=>a+p.payload.annual,0);
+  $("#lsub").textContent=save?"If you act on pending reviews, up to "+money(save,cur)+" a year is in play":"Recurring charges by yearly cost";
+
+  // receipts
+  $("#recs").innerHTML=rec.length?"<table>"+rec.slice(0,8).map(r=>`<tr><td>${esc(r.merchant)}<br><span class="sub">${esc(r.date)} · ${esc(r.category)}${r.box_file_id?" · in Box":""}</span></td><td>${money(r.amount,r.currency)}</td></tr>`).join("")+"</table>":'<div class="empty">Nothing here yet.</div>';
+
+  // audit + connectors
+  $("#log").innerHTML=S.audit.length?S.audit.map(a=>`<div>${new Date(a.ts).toLocaleString()} ${esc(a.event)} ${esc(a.ref.slice(0,8))}</div>`).join(""):'<div class="empty">The log starts with your first receipt.</div>';
+  const L={llm:"Extraction (LLM)",box:"Box file storage",pinecone:"Pinecone memory"};
+  $("#conn").innerHTML=Object.keys(L).map(k=>`<span><i class="dot ${S.connectors[k]?"on":""}"></i>${L[k]}: ${S.connectors[k]?"connected":"not configured"}</span>`).join("");
+}
+
+// approvals
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const card=b.closest(".prop");card.querySelectorAll("button").forEach(x=>x.disabled=true);
+  b.textContent=b.dataset.a==="approve"?"Working":"Rejecting";
+  const r=await fetch(`/api/proposals/${card.dataset.id}/${b.dataset.a}`,{method:"POST"});
+  const j=await r.json();
+  if(!r.ok){toast(j.error);load();return}
+  card.classList.add("leave");toast(j.outcome||"Rejected and logged.");setTimeout(load,450);
+});
+
+// ingest
+const drop=$("#drop"),file=$("#file");
+drop.onclick=()=>file.click();
+file.onchange=()=>{$("#picked").textContent=file.files[0]?.name||""};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");file.files=e.dataTransfer.files;file.onchange()};
+$("#go").onclick=async()=>{
+  const fd=new FormData();if(file.files[0])fd.append("file",file.files[0]);fd.append("text",$("#txt").value);
+  $("#go").disabled=true;$("#go").textContent="Reading";$("#busy").innerHTML='<div class="shim"></div>';$("#msg").innerHTML="";
+  const r=await fetch("/api/ingest",{method:"POST",body:fd});const j=await r.json();
+  $("#go").disabled=false;$("#go").textContent="Read receipt";$("#busy").innerHTML="";
+  if(!r.ok){$("#msg").innerHTML=`<span class="err">${esc(j.error)}</span>`;return}
+  file.value="";$("#picked").textContent="";$("#txt").value="";
+  toast(j.boxError?"Receipt saved. Box upload failed: "+j.boxError:"Receipt read and filed.");load();
+};
+$("#rep").onclick=async()=>{
+  const r=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({year:new Date().getFullYear()})});
+  const j=await r.json();toast(r.ok?"Report proposal added. Review it above.":j.error);load();
+};
+$("#ver").onclick=async e=>{e.preventDefault();const j=await(await fetch("/api/audit/verify")).json();$("#vres").textContent=j.ok?"Chain intact.":"Chain broken at entry "+j.brokenAt+"."};
+
+route();
+</script>
+</body>
+</html>
