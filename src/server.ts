@@ -2,8 +2,11 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
+// @ts-expect-error Node's built-in sqlite module requires Node.js 22+ typings.
 import { DatabaseSync } from "node:sqlite";
+// @ts-expect-error Node's built-in crypto module requires Node type definitions.
 import { createHash, randomUUID } from "node:crypto";
+// @ts-expect-error Node's built-in fs module requires Node type definitions.
 import { mkdirSync } from "node:fs";
 
 // ---------- config ----------
@@ -16,10 +19,11 @@ if (!PASSWORD) {
 const GW = {
   llm: process.env.GW_LLM, // OpenAI-compatible connector (OpenRouter)
   box: process.env.GW_BOX,
-  pinecone: process.env.GW_PINECONE, // custom connector, base URL = your index host
+  pinecone: process.env.GW_PINECONE, // Pinecone connector gateway URL (no index name)
 };
 const MODEL = process.env.LLM_MODEL ?? "anthropic/claude-sonnet-4.5";
-const PC_HEADERS = { "content-type": "application/x-ndjson", "X-Pinecone-API-Version": "2025-04" };
+const PC_INDEX = process.env.PC_INDEX ?? "quiet-ledger-mem";
+const PC_JSON = { "content-type": "application/json", "X-Pinecone-API-Version": "2025-04" };
 
 // ---------- storage ----------
 mkdirSync("data", { recursive: true });
@@ -61,16 +65,14 @@ async function boxUpload(name: string, data: Buffer, type: string): Promise<stri
 
 const slug = (m: string) => "m:" + m.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+// The connector allows embed, upsert and fetch, so memory is an exact lookup by merchant id.
 async function recallCategory(merchant: string): Promise<string | null> {
   if (!GW.pinecone) return null;
   try {
-    const res = await gw(GW.pinecone, "/records/namespaces/ledger/search", {
-      method: "POST",
-      headers: PC_HEADERS,
-      body: JSON.stringify({ query: { top_k: 1, inputs: { text: merchant } } }),
-    });
-    const f = res.result?.hits?.[0]?.fields;
-    return f?.merchant?.toLowerCase() === merchant.toLowerCase() ? f.category : null;
+    const id = slug(merchant);
+    const res = await gw(GW.pinecone, `/indexes/${PC_INDEX}/vectors/fetch?ids=${encodeURIComponent(id)}&namespace=ledger`, { headers: PC_JSON });
+    const m = res.vectors?.[id]?.metadata;
+    return m?.merchant?.toLowerCase() === merchant.toLowerCase() ? m.category : null;
   } catch {
     return null;
   }
@@ -78,8 +80,18 @@ async function recallCategory(merchant: string): Promise<string | null> {
 
 async function remember(r: { merchant: string; category: string; amount: number; date: string }) {
   if (!GW.pinecone) return;
-  const rec = { _id: slug(r.merchant), text: `${r.merchant} ${r.category}`, merchant: r.merchant, category: r.category, last_amount: r.amount, last_date: r.date };
-  await gw(GW.pinecone, "/records/namespaces/ledger/upsert", { method: "POST", headers: PC_HEADERS, body: JSON.stringify(rec) + "\n" });
+  const e = await gw(GW.pinecone, "/embed", {
+    method: "POST",
+    headers: PC_JSON,
+    body: JSON.stringify({ model: "llama-text-embed-v2", parameters: { input_type: "passage", truncate: "END" }, inputs: [{ text: `${r.merchant} ${r.category}` }] }),
+  });
+  const values = e.data?.[0]?.values;
+  if (!values) throw new Error("No embedding returned");
+  await gw(GW.pinecone, `/indexes/${PC_INDEX}/vectors/upsert`, {
+    method: "POST",
+    headers: PC_JSON,
+    body: JSON.stringify({ namespace: "ledger", vectors: [{ id: slug(r.merchant), values, metadata: { merchant: r.merchant, category: r.category, last_amount: r.amount, last_date: r.date } }] }),
+  });
 }
 
 // ---------- extraction ----------
