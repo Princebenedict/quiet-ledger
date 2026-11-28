@@ -140,6 +140,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=(n,c)=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c,maximumFractionDigits:2}).format(n)}catch{return n.toFixed(2)+" "+c}};
 let S=null;
+const jget=async r=>{try{return await r.json()}catch{return {error:"Unexpected response from the server ("+r.status+")"}}};
 
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),4200)}
 
@@ -194,7 +195,7 @@ document.addEventListener("click",async e=>{
   const card=b.closest(".prop");card.querySelectorAll("button").forEach(x=>x.disabled=true);
   b.textContent=b.dataset.a==="approve"?"Working":"Rejecting";
   const r=await fetch(`/api/proposals/${card.dataset.id}/${b.dataset.a}`,{method:"POST"});
-  const j=await r.json();
+  const j=await jget(r);
   if(!r.ok){toast(j.error);load();return}
   card.classList.add("leave");toast(j.outcome||"Rejected and logged.");setTimeout(load,450);
 });
@@ -206,18 +207,38 @@ file.onchange=()=>{$("#picked").textContent=file.files[0]?.name||""};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
 drop.ondragleave=()=>drop.classList.remove("over");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");file.files=e.dataTransfer.files;file.onchange()};
+async function shrink(f){
+  if(!f.type.startsWith("image/"))return f;
+  try{
+    const bmp=await createImageBitmap(f);
+    const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+    return blob?new File([blob],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):f;
+  }catch{return f}
+}
 $("#go").onclick=async()=>{
-  const fd=new FormData();if(file.files[0])fd.append("file",file.files[0]);fd.append("text",$("#txt").value);
+  const f=file.files[0];
   $("#go").disabled=true;$("#go").textContent="Reading";$("#busy").innerHTML='<div class="shim"></div>';$("#msg").innerHTML="";
-  const r=await fetch("/api/ingest",{method:"POST",body:fd});const j=await r.json();
-  $("#go").disabled=false;$("#go").textContent="Read receipt";$("#busy").innerHTML="";
-  if(!r.ok){$("#msg").innerHTML=`<span class="err">${esc(j.error)}</span>`;return}
-  file.value="";$("#picked").textContent="";$("#txt").value="";
-  toast(j.boxError?"Receipt saved. Box upload failed: "+j.boxError:"Receipt read and filed.");load();
+  try{
+    const fd=new FormData();
+    if(f)fd.append("file",await shrink(f));
+    fd.append("text",$("#txt").value);
+    const r=await fetch("/api/ingest",{method:"POST",body:fd,signal:AbortSignal.timeout(90000)});
+    const j=await jget(r);
+    if(!r.ok){$("#msg").innerHTML=`<span class="err">${esc(j.error)}</span>`;return}
+    file.value="";$("#picked").textContent="";$("#txt").value="";
+    toast(j.boxError?"Receipt saved. Box upload failed: "+j.boxError:"Receipt read and filed.");load();
+  }catch(e){
+    $("#msg").innerHTML=`<span class="err">${esc(e.name==="TimeoutError"?"This is taking too long. Try again.":e.message)}</span>`;
+  }finally{
+    $("#go").disabled=false;$("#go").textContent="Read receipt";$("#busy").innerHTML="";
+  }
 };
 $("#rep").onclick=async()=>{
   const r=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({year:new Date().getFullYear()})});
-  const j=await r.json();toast(r.ok?"Report proposal added. Review it above.":j.error);load();
+  const j=await jget(r);toast(r.ok?"Report proposal added. Review it above.":j.error);load();
 };
 $("#ver").onclick=async e=>{e.preventDefault();const j=await(await fetch("/api/audit/verify")).json();$("#vres").textContent=j.ok?"Chain intact.":"Chain broken at entry "+j.brokenAt+"."};
 

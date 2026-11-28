@@ -2,11 +2,8 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
-// @ts-expect-error Node's built-in sqlite module requires Node.js 22+ typings.
 import { DatabaseSync } from "node:sqlite";
-// @ts-expect-error Node's built-in crypto module requires Node type definitions.
 import { createHash, randomUUID } from "node:crypto";
-// @ts-expect-error Node's built-in fs module requires Node type definitions.
 import { mkdirSync } from "node:fs";
 
 // ---------- config ----------
@@ -49,7 +46,7 @@ function audit(event: string, ref: string, detail: unknown) {
 // ---------- connector gateway ----------
 async function gw(base: string | undefined, path: string, init: RequestInit = {}) {
   if (!base) throw new Error("Connector not configured");
-  const r = await fetch(base.replace(/\/$/, "") + path, init);
+  const r = await fetch(base.replace(/\/$/, "") + path, { ...init, signal: AbortSignal.timeout(60_000) });
   const text = await r.text();
   if (!r.ok) throw new Error(`Gateway ${r.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : {};
@@ -111,9 +108,21 @@ async function extract(input: { text?: string; image?: { mime: string; b64: stri
     body: JSON.stringify({ model: MODEL, messages: [{ role: "user", content }], response_format: { type: "json_object" } }),
   });
   const raw: string = out.choices?.[0]?.message?.content ?? "";
-  const j = JSON.parse(raw.replace(/```json|```/g, "").trim());
-  if (typeof j.merchant !== "string" || !j.merchant || typeof j.amount !== "number" || !/^\d{4}-\d{2}-\d{2}$/.test(j.date ?? ""))
-    throw new Error("Could not read merchant, date and total from this receipt. Nothing was saved.");
+  let j: any;
+  try {
+    j = JSON.parse(raw.replace(/```json|```/g, "").trim());
+  } catch {
+    console.error("extract: model reply was not JSON:", raw.slice(0, 500));
+    throw new Error("The model did not return readable data for this receipt. Nothing was saved. Try a sharper, closer photo or paste the text.");
+  }
+  const missing: string[] = [];
+  if (typeof j.merchant !== "string" || !j.merchant.trim()) missing.push("merchant");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(j.date ?? "")) missing.push("date (with year)");
+  if (typeof j.amount !== "number") missing.push("total");
+  if (missing.length) {
+    console.error("extract: missing", missing.join(", "), "raw:", raw.slice(0, 500));
+    throw new Error(`Could not read the ${missing.join(", ")} on this receipt. Nothing was saved. Try a sharper photo or paste the text.`);
+  }
   return {
     merchant: j.merchant.trim(),
     date: j.date as string,
@@ -227,7 +236,7 @@ app.post("/api/ingest", async (c) => {
     return c.json({ ok: true, id, boxError });
   } catch (e: any) {
     audit("ingest.failed", id, { error: e.message });
-    return c.json({ error: e.message }, 502);
+    return c.json({ error: e.message }, 422);
   }
 });
 
@@ -257,7 +266,7 @@ app.post("/api/proposals/:id/:act", async (c) => {
   } catch (e: any) {
     db.prepare("update proposals set status='failed', outcome=? where id=?").run(e.message, id);
     audit("proposal.failed", id, { error: e.message });
-    return c.json({ error: e.message }, 502);
+    return c.json({ error: e.message }, 422);
   }
 });
 
